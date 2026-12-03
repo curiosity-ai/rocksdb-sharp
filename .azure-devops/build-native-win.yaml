@@ -12,9 +12,24 @@ steps:
   displayName: 'Build rocksdb.dll'
   inputs:
     # The build needs cl.exe, msbuild and the Windows SDK on PATH, which is what
-    # vsdevcmd sets up; the build itself then runs under git bash.
+    # VsDevCmd sets up; the build itself then runs under git bash.
+    #
+    # Visual Studio is located with vswhere rather than by a fixed path. The
+    # step used to call ...\Microsoft Visual Studio\2022\Enterprise\..., and
+    # failed with "The system cannot find the path specified" once
+    # windows-latest stopped shipping VS 2022 there. vswhere is installed at
+    # this location by every Visual Studio installer (2017 and later), and
+    # build-rocksdb-windows.sh picks the CMake generator matching the instance
+    # found here.
     script: |
-      call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\vsdevcmd" -arch=x64 && bash build-rocksdb-windows.sh
+      set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+      if not exist "%VSWHERE%" (echo vswhere.exe not found at "%VSWHERE%" & exit /b 1)
+      set "VSINSTALL="
+      for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSINSTALL=%%i"
+      if not defined VSINSTALL (echo No Visual Studio installation with the x64 C++ tools was found & exit /b 1)
+      echo Using Visual Studio at "%VSINSTALL%"
+      call "%VSINSTALL%\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+      bash build-rocksdb-windows.sh
     workingDirectory: '$(Build.SourcesDirectory)/build-native/'
 
 - template: templates/publish-native.yaml

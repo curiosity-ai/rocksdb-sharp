@@ -2,8 +2,8 @@
 #
 # Builds rocksdb.dll for Windows (x64).
 #
-# Run this from a Visual Studio developer environment (for example
-# "Developer Command Prompt for VS 2022") under git bash / MSYS, so that
+# Run this from a Visual Studio 2022 or 2026 developer environment (for
+# example "Developer Command Prompt for VS 2026") under git bash / MSYS, so that
 # cl.exe, msbuild and the Windows SDK are on PATH:
 #
 #     ./build-rocksdb-windows.sh
@@ -24,6 +24,24 @@ command -v git > /dev/null 2>&1 || fail "Build requires git"
 test -n "${WindowsSdkDir:-}" \
     || fail "This must be run from a build environment such as the Developer Command Prompt"
 
+# The CMake generator has to name the Visual Studio whose developer environment
+# this is: "Visual Studio 17 2022" fails outright on a machine that only has
+# VS 2026, which is what the hosted windows-latest image moved to. VsDevCmd
+# exports VisualStudioVersion ("17.0", "18.0") and VSINSTALLDIR; the generator
+# follows the former, and CMAKE_GENERATOR_INSTANCE pins CMake to the latter so
+# that a machine with several installations builds with the one set up here.
+case "${VisualStudioVersion:-}" in
+    17.*) CMAKE_VS_GENERATOR="Visual Studio 17 2022" ;;
+    18.*) CMAKE_VS_GENERATOR="Visual Studio 18 2026" ;;
+    *) fail "Unsupported Visual Studio version '${VisualStudioVersion:-unset}': add its CMake generator to this script" ;;
+esac
+cmake --help | grep -qF "${CMAKE_VS_GENERATOR}" \
+    || fail "This CMake ($(cmake --version | head -n 1)) has no '${CMAKE_VS_GENERATOR}' generator; VS 2026 needs CMake 4.2 or later"
+CMAKE_VS_INSTANCE="${VSINSTALLDIR:-}"
+CMAKE_VS_INSTANCE="${CMAKE_VS_INSTANCE//\\//}"
+CMAKE_VS_INSTANCE="${CMAKE_VS_INSTANCE%/}"
+test -n "${CMAKE_VS_INSTANCE}" || fail "VSINSTALLDIR is not set; run this from a Visual Studio developer environment"
+
 # The hosted Windows images ship vcpkg pre-installed and point
 # VCPKG_INSTALLATION_ROOT at it, spelled with backslashes. Everything below
 # builds paths out of it that end up in CMake variables and in log lines, both
@@ -38,6 +56,7 @@ VCPKG_INSTALLED="${VCPKG_ROOT}/installed/x64-windows-static"
 
 info "building rocksdb ${ROCKSDBVERSION} for win-x64 with ${CONCURRENCY} jobs"
 info "using vcpkg at ${VCPKG_ROOT}"
+info "using ${CMAKE_VS_GENERATOR} at ${CMAKE_VS_INSTANCE}"
 
 # ---------------------------------------------------------------------------
 # Dependencies
@@ -172,7 +191,8 @@ update_vcxproj() {
         # Nothing here needs converting -- the vcpkg paths are already in
         # Windows form and everything else is relative.
         MSYS2_ARG_CONV_EXCL='*' MSYS_NO_PATHCONV=1 \
-        cmake -G "Visual Studio 17 2022" -A x64 \
+        cmake -G "${CMAKE_VS_GENERATOR}" -A x64 \
+            -DCMAKE_GENERATOR_INSTANCE="${CMAKE_VS_INSTANCE}" \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_STANDARD=20 \
             -DCMAKE_CXX_FLAGS="-wd4267" \
