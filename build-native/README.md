@@ -159,11 +159,17 @@ Requires the Xcode command line tools; Homebrew is no longer used.
 ## Windows
 
 Prerequisites: Git for Windows (specifically, the git bash environment), CMake,
-and Visual Studio 2022.
+and Visual Studio 2022 or 2026 with the C++ x64 tools (VS 2026 needs CMake 4.2
+or later for its generator).
 
-1. Open "Developer Command Prompt for VS 2022"
+1. Open the "Developer Command Prompt" of that Visual Studio
 2. Run git's `bash.exe`
 3. execute `./build-rocksdb-windows.sh`
+
+The script picks the CMake generator from the developer environment
+(`VisualStudioVersion`) and pins CMake to that installation (`VSINSTALLDIR`), so
+it builds with whichever Visual Studio the prompt belongs to. The pipeline finds
+Visual Studio with `vswhere` instead of a fixed path.
 
 vcpkg is expected to be present; the hosted build images ship it and point
 `VCPKG_INSTALLATION_ROOT` at it. Set that variable yourself if your vcpkg lives
