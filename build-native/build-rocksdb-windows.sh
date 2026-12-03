@@ -76,7 +76,8 @@ vcpkg.exe install \
 # These are not stable. vcpkg names the library whatever the upstream project's
 # own build names it, and zlib 1.3.2 renamed its static Windows library from
 # zlib.lib to zs.lib -- which is why this build started failing to find a file
-# it had been finding for years. Trying a list beats hardcoding today's answer,
+# it had been finding for years -- and a later zlib port names it libzs.lib.
+# Trying a list beats hardcoding today's answer,
 # and an unknown name fails here with the directory listed rather than as a
 # missing symbol at link time.
 vcpkg_lib() {
@@ -113,7 +114,7 @@ debug_counterpart() {
 #
 # Assigned before being exported, because the exit status of `export VAR=$(...)`
 # is export's own and would swallow a failure inside the substitution.
-ZLIB_LIB_RELEASE="$(vcpkg_lib zs.lib zlib.lib zlibstatic.lib)" || exit 1
+ZLIB_LIB_RELEASE="$(vcpkg_lib zs.lib libzs.lib zlib.lib zlibstatic.lib)" || exit 1
 LZ4_LIB_RELEASE="$(vcpkg_lib lz4.lib liblz4.lib)" || exit 1
 SNAPPY_LIB_RELEASE="$(vcpkg_lib snappy.lib libsnappy.lib)" || exit 1
 ZSTD_LIB_RELEASE="$(vcpkg_lib zstd.lib libzstd.lib zstd_static.lib)" || exit 1
