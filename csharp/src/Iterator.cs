@@ -12,9 +12,7 @@ namespace RocksDbSharp
     public class Iterator : IDisposable
     {
         private IntPtr handle;
-        #pragma warning disable CS0414
         private ReadOptions readOptions;
-        #pragma warning restore CS0414
 
         internal Iterator(IntPtr handle)
         {
@@ -23,10 +21,11 @@ namespace RocksDbSharp
 
         internal Iterator(IntPtr handle, ReadOptions readOptions) : this(handle)
         {
-            // Note: passing readOptions in here has no actual effect except to keep readOptions
-            // from being garbage collected whilst the Iterator is still alive because the
-            // the iterator on the native side will actually read things from some of the readOptions
-            // directly
+            // The native iterator reads the iterate bounds out of memory the ReadOptions owns and frees in its
+            // finalizer, so the ReadOptions has to live as long as the iterator does. Storing it is not enough:
+            // a field that is only written keeps nothing alive once the JIT allocates this object on the stack
+            // (.NET 10 and later do, for an iterator that does not escape its method), and the finalizer then
+            // frees the bounds under a running scan. Dispose reads the field for that reason
             this.readOptions = readOptions;
         }
 
@@ -41,6 +40,9 @@ namespace RocksDbSharp
 #endif
                 handle = IntPtr.Zero;
             }
+
+            // After the native iterator is gone, and also for a detached one: see the constructor
+            GC.KeepAlive(readOptions);
         }
 
         /// <summary>
